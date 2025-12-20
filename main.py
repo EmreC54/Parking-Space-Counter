@@ -4,19 +4,19 @@ import numpy as np
 import os
 import sys
 
-# AYARLAR
+
 VIDEO_SOURCE = "carPark.mp4"
 JSON_FILE = "park_positions.json"
 FIXED_WIDTH = 1280
 FIXED_HEIGHT = 720
 
-# TABELA BOYUTLARI
+
 HUD_W = 320
 HUD_H = 550
 MARGIN = 20
 
 
-# DEĞİŞKENLER
+
 
 park_areas = []
 drawing = False
@@ -26,7 +26,7 @@ def nothing(x):
     pass
 
 
-# GÖRÜNTÜ İŞLEME
+
 
 def preprocess_image(frame):
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -39,7 +39,7 @@ def preprocess_image(frame):
     return dilated
 
 
-# MODERN TABELA ve GÖRSELLEŞTİRME ARAÇLARI
+
 
 
 def draw_rounded_rect(img, top_left, bottom_right, color, thickness, radius=15, alpha=1.0):
@@ -74,41 +74,40 @@ def draw_rounded_rect(img, top_left, bottom_right, color, thickness, radius=15, 
 def draw_modern_hud(img, total_spots, empty_list):
     h, w, _ = img.shape
     
-    # Konumlar
+    
     x1 = w - HUD_W - MARGIN
     y1 = MARGIN
     x2 = w - MARGIN
     y2 = MARGIN + HUD_H
     
-    # 1. ARKA PLAN daya saydam olması için
-    #  Sayı küçüldükçe şeffaflık artar.
+    
     draw_rounded_rect(img, (x1, y1), (x2, y2), (20, 20, 25), -1, radius=20, alpha=0.40)
     
-    # Çerçeveyi biraz daha belirgin tuttumki sınırları belli olsun
+    
     draw_rounded_rect(img, (x1, y1), (x2, y2), (150, 150, 150), 1, radius=20, alpha=0.60)
 
-    #BAŞLIK
+    
     cv2.putText(img, "OTOPARK ASISTANI", (x1 + 60, y1 + 40), cv2.FONT_HERSHEY_TRIPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
     cv2.line(img, (x1 + 40, y1 + 55), (x2 - 40, y1 + 55), (150, 150, 150), 1)
 
-    #HESAPLAMALAR
+    
     empty_count = len(empty_list)
     occupied_count = total_spots - empty_count
     ratio = occupied_count / total_spots if total_spots > 0 else 0
     percent = int(ratio * 100)
     
-    # Renk Paleti (BGR)
+   
     if empty_count == 0:
-        main_color = (50, 50, 255)   # Kırmızı için
+        main_color = (50, 50, 255)   
         status = "DOLU"
     elif empty_count < 5:
-        main_color = (0, 165, 255)   # Turuncü için
+        main_color = (0, 165, 255)   
         status = "YOGUN"
     else:
-        main_color = (0, 255, 127)   # yeşil için
+        main_color = (0, 255, 127)   
         status = "MUSAIT"
 
-    # BÜYÜK RAKAM boş yer için
+   
     center_x = x1 + HUD_W // 2
     center_y = y1 + 130
     
@@ -117,24 +116,24 @@ def draw_modern_hud(img, total_spots, empty_list):
     text_size = cv2.getTextSize(text, cv2.FONT_HERSHEY_DUPLEX, font_scale, 3)[0]
     text_x = center_x - text_size[0] // 2
     
-    # Yazının daha iyi okunması için hafif gölge
+    
     cv2.putText(img, text, (text_x+2, center_y+2), cv2.FONT_HERSHEY_DUPLEX, font_scale, (0,0,0), 3, cv2.LINE_AA)
     cv2.putText(img, text, (text_x, center_y), cv2.FONT_HERSHEY_DUPLEX, font_scale, (255, 255, 255), 3, cv2.LINE_AA)
     
     cv2.putText(img, "BOS YER", (center_x - 35, center_y + 35), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 200, 200), 1, cv2.LINE_AA)
 
-    #İSTATİSTİK KUTUCUKLARI
+    
     box_w = 100
     box_h = 40
     gap = 20
     start_box_x = x1 + (HUD_W - (2*box_w + gap)) // 2
     box_y = y1 + 200
     
-    # Kutu 1: Toplam
+    
     draw_rounded_rect(img, (start_box_x, box_y), (start_box_x + box_w, box_y + box_h), (50, 50, 50), -1, radius=10, alpha=0.6)
     cv2.putText(img, f"TOP: {total_spots}", (start_box_x + 15, box_y + 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
     
-    # Kutu 2: Durum
+    
     bx2 = start_box_x + box_w + gap
     draw_rounded_rect(img, (bx2, box_y), (bx2 + box_w, box_y + box_h), main_color, -1, radius=10, alpha=0.5)
     cv2.rectangle(img, (bx2, box_y), (bx2 + box_w, box_y + box_h), main_color, 1)
@@ -142,13 +141,13 @@ def draw_modern_hud(img, total_spots, empty_list):
     sts_size = cv2.getTextSize(status, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)[0]
     cv2.putText(img, status, (bx2 + (box_w - sts_size[0])//2, box_y + 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
 
-    #MODERN BAR
+    
     bar_x = x1 + 25
     bar_y = y1 + 270
     bar_w = HUD_W - 50
     bar_h = 25
     
-    # Bar Arka Planı şeffaflığı fazla yaptım
+    
     draw_rounded_rect(img, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (20, 20, 20), -1, radius=8, alpha=0.5)
     
     # Bar Doluluğu
@@ -157,10 +156,10 @@ def draw_modern_hud(img, total_spots, empty_list):
         if fill_w < 12: fill_w = 12
         if fill_w > bar_w: fill_w = bar_w
         
-        # Dolu kısım biraz daha parlak olması için
+        
         draw_rounded_rect(img, (bar_x, bar_y), (bar_x + fill_w, bar_y + bar_h), main_color, -1, radius=8, alpha=0.9)
     
-    #Yüzde Yazısı
+   
     bar_text = f"%{percent} DOLULUK"
     bt_size = cv2.getTextSize(bar_text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)[0]
     bt_x = bar_x + (bar_w - bt_size[0]) // 2
@@ -169,7 +168,7 @@ def draw_modern_hud(img, total_spots, empty_list):
     cv2.putText(img, bar_text, (bt_x+1, bt_y+1), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
     cv2.putText(img, bar_text, (bt_x, bt_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
 
-    #LİSTE ALANI 
+   
     cv2.putText(img, "SERBEST PARK NO", (x1 + 20, y1 + 330), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (200, 200, 200), 1, cv2.LINE_AA)
     
     grid_start_y = y1 + 350
@@ -183,9 +182,9 @@ def draw_modern_hud(img, total_spots, empty_list):
         bx = x1 + 25 + (col * (b_w + b_gap))
         by = grid_start_y + (row * (b_h + b_gap))
         
-        # Liste kutuları (Şeffaflık ayarlı)
+       
         cv2.rectangle(img, (bx, by), (bx + b_w, by + b_h), (0, 40, 0), -1) 
-        # Şeffaflık efekti için manuel addWeighted (Basit dikdörtgenlerde)
+        
         sub_overlay = img[by:by+b_h, bx:bx+b_w]
         rect_bg = np.full(sub_overlay.shape, (0, 40, 0), dtype=np.uint8)
         res = cv2.addWeighted(sub_overlay, 0.4, rect_bg, 0.6, 0)
@@ -205,7 +204,7 @@ def draw_modern_hud(img, total_spots, empty_list):
             row += 1
 
 
-#   MOUSE EVENT
+
 def mouse_event(event, x, y, flags, param):
     global drawing, start_point, park_areas
     if event == cv2.EVENT_LBUTTONDOWN:
@@ -228,14 +227,14 @@ def mouse_event(event, x, y, flags, param):
                 break
 
 
-#   ANA PROGRAM
+
 if __name__ == "__main__":
     if not os.path.exists(VIDEO_SOURCE):
         print(f"HATA: '{VIDEO_SOURCE}' yok!")
     else:
         cap = cv2.VideoCapture(VIDEO_SOURCE)
         
-        # 1. KURULUM
+       
         if not os.path.exists(JSON_FILE):
             print("--- KURULUM ---")
             cv2.namedWindow("KURULUM")
@@ -252,7 +251,7 @@ if __name__ == "__main__":
                     x1, y1 = FIXED_WIDTH - HUD_W - MARGIN, MARGIN
                     x2, y2 = FIXED_WIDTH - MARGIN, MARGIN + HUD_H
                     
-                    # Taslak
+                    
                     draw_rounded_rect(display_img, (x1, y1), (x2, y2), (50, 50, 50), 2, radius=20, alpha=0.5)
                     cv2.putText(display_img, "TABELA ALANI", (x1+80, y1+250), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0,255,255), 1)
 
@@ -277,7 +276,7 @@ if __name__ == "__main__":
         else:
             with open(JSON_FILE, "r") as f: park_areas = json.load(f)
 
-        # 2. ANALİZ
+        
         if park_areas: 
             print("Sistem Hazır. Hassasiyet ayarı yapabilirsin.")
             cv2.namedWindow("AKILLI OTOPARK")
@@ -315,7 +314,7 @@ if __name__ == "__main__":
 
                 cv2.addWeighted(overlay, 0.4, frame, 0.6, 0, frame)
                 
-                # MODERN TABELA tabelayı güzelleştirmek
+                
                 draw_modern_hud(frame, len(park_areas), empty_list)
 
                 cv2.imshow("AKILLI OTOPARK", frame)
